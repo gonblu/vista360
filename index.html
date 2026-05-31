@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="es" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vista360 — Editor de Tours Virtuales 360°</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #04061a;
+      --purple: #7c3aed;
+      --cyan: #06b6d4;
+      --pink: #ec4899;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      background-color: var(--bg);
+      color: #e2e8f0;
+      font-family: 'Inter', system-ui, sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* ── Starfield ── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        radial-gradient(1px 1px at 8%  15%, rgba(255,255,255,.45) 0%, transparent 100%),
+        radial-gradient(1px 1px at 25% 40%, rgba(255,255,255,.30) 0%, transparent 100%),
+        radial-gradient(2px 2px at 42%  8%, rgba(255,255,255,.25) 0%, transparent 100%),
+        radial-gradient(1px 1px at 58% 70%, rgba(255,255,255,.35) 0%, transparent 100%),
+        radial-gradient(1px 1px at 73% 22%, rgba(255,255,255,.20) 0%, transparent 100%),
+        radial-gradient(2px 2px at 88% 55%, rgba(255,255,255,.25) 0%, transparent 100%),
+        radial-gradient(1px 1px at 15% 80%, rgba(255,255,255,.30) 0%, transparent 100%),
+        radial-gradient(1px 1px at 95%  5%, rgba(255,255,255,.40) 0%, transparent 100%),
+        radial-gradient(1px 1px at 35% 90%, rgba(255,255,255,.20) 0%, transparent 100%),
+        radial-gradient(1px 1px at 65% 35%, rgba(255,255,255,.25) 0%, transparent 100%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── Utilities ── */
+    .grad-text {
+      background: linear-gradient(135deg, #a78bfa 0%, #22d3ee 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .grad-text-pink {
+      background: linear-gradient(135deg, #f472b6 0%, #a78bfa 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .glass {
+      background: rgba(255,255,255,.05);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255,255,255,.09);
+    }
+
+    /* ── Buttons ── */
+    .btn-primary {
+      background: linear-gradient(135deg, #7c3aed, #06b6d4);
+      box-shadow: 0 0 28px rgba(124,58,237,.5);
+      color: #fff;
+      font-weight: 700;
+      border-radius: 16px;
+      transition: box-shadow .3s, transform .3s;
+      cursor: pointer;
+    }
+    .btn-primary:hover {
+      box-shadow: 0 0 50px rgba(124,58,237,.75), 0 0 80px rgba(6,182,212,.35);
+      transform: translateY(-2px);
+    }
+    .btn-outline {
+      background: rgba(255,255,255,.04);
+      border: 1px solid rgba(255,255,255,.12);
+      color: #e2e8f0;
+      font-weight: 600;
+      border-radius: 16px;
+      transition: background .3s, transform .3s;
+      cursor: pointer;
+    }
+    .btn-outline:hover {
+      background: rgba(255,255,255,.1);
+      transform: translateY(-2px);
+    }
+
+    /* ── Badge ── */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background: rgba(124,58,237,.13);
+      border: 1px solid rgba(124,58,237,.35);
+      color: #a78bfa;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 6px 14px;
+      border-radius: 100px;
+      animation: badgeGlow 3s ease-in-out infinite;
+    }
+    .badge-cyan { background: rgba(6,182,212,.1); border-color: rgba(6,182,212,.3); color: #22d3ee; }
+    .badge-pink { background: rgba(236,72,153,.1); border-color: rgba(236,72,153,.3); color: #f472b6; }
+    .badge-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; display: inline-block; }
+
+    /* ── Sphere / Orb ── */
+    .orb-wrap {
+      position: relative;
+      width: 480px;
+      height: 480px;
+      flex-shrink: 0;
+    }
+    .orb-core {
+      position: absolute;
+      inset: 90px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 33% 33%, #c4b5fd, #7c3aed 45%, #0c1540 85%);
+      box-shadow: 0 0 60px rgba(124,58,237,.65), 0 0 120px rgba(6,182,212,.25), inset 0 0 50px rgba(0,0,0,.5);
+      animation: orbPulse 4s ease-in-out infinite;
+    }
+    .orb-grid {
+      position: absolute;
+      inset: 90px;
+      border-radius: 50%;
+      overflow: hidden;
+      background:
+        repeating-linear-gradient(0deg,   transparent, transparent 28px, rgba(124,58,237,.12) 28px, rgba(124,58,237,.12) 29px),
+        repeating-linear-gradient(90deg,  transparent, transparent 28px, rgba(6,182,212,.10)  28px, rgba(6,182,212,.10)  29px);
+      animation: gridSpin 40s linear infinite;
+      mask-image: radial-gradient(circle, rgba(255,255,255,.6) 0%, transparent 68%);
+      -webkit-mask-image: radial-gradient(circle, rgba(255,255,255,.6) 0%, transparent 68%);
+    }
+    .orb-ring {
+      position: absolute;
+      border-radius: 50%;
+      border: 1px solid;
+    }
+    .orb-ring-1 { inset: 45px;  border-color: rgba(124,58,237,.45); animation: ringOrbit 18s linear infinite; }
+    .orb-ring-2 { inset: 15px;  border-color: rgba(6,182,212,.28);  animation: ringOrbit 25s linear infinite reverse; }
+    .orb-ring-3 { inset: -18px; border-color: rgba(236,72,153,.18); animation: ringOrbit 32s linear infinite; }
+
+    /* ── Floating hero badges ── */
+    .h-badge {
+      position: absolute;
+      background: rgba(255,255,255,.07);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255,255,255,.13);
+      border-radius: 12px;
+      padding: 10px 16px;
+      font-size: 12px;
+      font-weight: 500;
+      color: #e2e8f0;
+      white-space: nowrap;
+      box-shadow: 0 8px 30px rgba(0,0,0,.3);
+      animation: hbFloat var(--d,7s) ease-in-out var(--dl,0s) infinite;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    /* ── Feature cards ── */
+    .feat-card {
+      background: rgba(255,255,255,.025);
+      border: 1px solid rgba(255,255,255,.06);
+      border-radius: 22px;
+      padding: 32px 28px;
+      transition: transform .4s, border-color .4s, box-shadow .4s;
+      position: relative;
+      overflow: hidden;
+    }
+    .feat-card::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(124,58,237,.07), rgba(6,182,212,.04));
+      opacity: 0;
+      transition: opacity .4s;
+      border-radius: 22px;
+    }
+    .feat-card:hover { transform: translateY(-8px); border-color: rgba(124,58,237,.4); box-shadow: 0 20px 60px rgba(124,58,237,.14); }
+    .feat-card:hover::after { opacity: 1; }
+    .feat-icon {
+      width: 54px; height: 54px; border-radius: 14px;
+      display: flex; align-items: center; justify-content: center;
+      margin-bottom: 20px;
+      transition: transform .3s, box-shadow .3s;
+    }
+    .feat-card:hover .feat-icon { transform: scale(1.12); }
+
+    /* ── Step cards ── */
+    .step-card {
+      background: rgba(255,255,255,.025);
+      border: 1px solid rgba(255,255,255,.06);
+      border-radius: 24px;
+      padding: 36px 32px;
+      position: relative;
+      overflow: hidden;
+      transition: transform .4s, border-color .4s;
+    }
+    .step-card:hover { transform: translateY(-6px); border-color: rgba(124,58,237,.3); }
+    .step-num {
+      position: absolute;
+      top: 18px; right: 24px;
+      font-size: 80px; font-weight: 900; line-height: 1;
+      background: linear-gradient(135deg, #7c3aed, #06b6d4);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text;
+      opacity: .14;
+      user-select: none;
+    }
+
+    /* ── Use-case cards ── */
+    .uc-card {
+      background: rgba(255,255,255,.025);
+      border: 1px solid rgba(255,255,255,.06);
+      border-radius: 18px;
+      padding: 28px;
+      transition: background .3s, border-color .3s, transform .3s;
+    }
+    .uc-card:hover { background: rgba(124,58,237,.07); border-color: rgba(124,58,237,.3); transform: translateY(-4px); }
+
+    /* ── Divider ── */
+    .div-line { height: 1px; background: linear-gradient(90deg, transparent, rgba(124,58,237,.5), rgba(6,182,212,.5), transparent); }
+
+    /* ── Scroll reveal ── */
+    .reveal        { opacity: 0; transform: translateY(38px);   transition: opacity .85s ease, transform .85s ease; }
+    .reveal-l      { opacity: 0; transform: translateX(-38px);  transition: opacity .85s ease, transform .85s ease; }
+    .reveal-r      { opacity: 0; transform: translateX(38px);   transition: opacity .85s ease, transform .85s ease; }
+    .reveal.vis, .reveal-l.vis, .reveal-r.vis { opacity: 1; transform: none; }
+
+    /* ── App mockup ── */
+    .app-frame {
+      background: rgba(8,13,38,.92);
+      border: 1px solid rgba(255,255,255,.08);
+      border-radius: 18px;
+      box-shadow: 0 40px 100px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.04);
+      overflow: hidden;
+    }
+    .app-bar {
+      background: rgba(255,255,255,.04);
+      border-bottom: 1px solid rgba(255,255,255,.06);
+      padding: 12px 18px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .mac-dot { width: 12px; height: 12px; border-radius: 50%; }
+
+    /* ── Hotspot pulse ── */
+    .hs-dot {
+      width: 22px; height: 22px; border-radius: 50%;
+      border: 2px solid #fff;
+      position: absolute;
+      animation: hsPulse 2.2s ease-in-out infinite;
+    }
+
+    /* ── Navbar ── */
+    nav {
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      background: rgba(4,6,26,.82);
+      border-bottom: 1px solid rgba(255,255,255,.06);
+      transition: border-color .3s;
+    }
+
+    /* ── Shimmer logo ── */
+    .logo-shimmer {
+      background: linear-gradient(90deg, #a78bfa 0%, #22d3ee 45%, #a78bfa 100%);
+      background-size: 200% auto;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      animation: shimmer 3.5s linear infinite;
+    }
+
+    /* ── CTA bg ── */
+    .cta-bg {
+      background:
+        radial-gradient(ellipse 90% 100% at 50% 50%, rgba(124,58,237,.11) 0%, transparent 70%),
+        rgba(255,255,255,.015);
+      border-top: 1px solid rgba(255,255,255,.06);
+      border-bottom: 1px solid rgba(255,255,255,.06);
+    }
+
+    /* ── Scrollbar ── */
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: #04061a; }
+    ::-webkit-scrollbar-thumb { background: rgba(124,58,237,.5); border-radius: 3px; }
+
+    /* ════════════════ KEYFRAMES ════════════════ */
+    @keyframes orbPulse {
+      0%,100% { transform: scale(1);    box-shadow: 0 0 60px rgba(124,58,237,.65), 0 0 120px rgba(6,182,212,.25), inset 0 0 50px rgba(0,0,0,.5); }
+      50%      { transform: scale(1.04); box-shadow: 0 0 90px rgba(124,58,237,.85), 0 0 180px rgba(6,182,212,.4),  inset 0 0 50px rgba(0,0,0,.5); }
+    }
+    @keyframes ringOrbit {
+      from { transform: rotateX(68deg) rotateZ(0deg); }
+      to   { transform: rotateX(68deg) rotateZ(360deg); }
+    }
+    @keyframes gridSpin {
+      from { transform: rotate(0deg); }
+      to   { transform: rotate(360deg); }
+    }
+    @keyframes hbFloat {
+      0%,100% { transform: translateY(0); }
+      50%      { transform: translateY(-18px); }
+    }
+    @keyframes badgeGlow {
+      0%,100% { box-shadow: none; }
+      50%      { box-shadow: 0 0 18px rgba(124,58,237,.3); }
+    }
+    @keyframes shimmer {
+      from { background-position: 0% center; }
+      to   { background-position: 200% center; }
+    }
+    @keyframes float {
+      0%,100% { transform: translateY(0); }
+      50%      { transform: translateY(-16px); }
+    }
+    @keyframes hsPulse {
+      0%,100% { box-shadow: 0 0 0 0 rgba(124,58,237,.7); }
+      70%      { box-shadow: 0 0 0 10px rgba(124,58,237,0); }
+    }
+    @keyframes slideInL {
+      from { opacity: 0; transform: translateX(-50px); }
+      to   { opacity: 1; transform: none; }
+    }
+    @keyframes slideInR {
+      from { opacity: 0; transform: translateX(50px); }
+      to   { opacity: 1; transform: none; }
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(30px); }
+      to   { opacity: 1; transform: none; }
+    }
+    @keyframes counterPop {
+      from { opacity: 0; transform: scale(.7); }
+      to   { opacity: 1; transform: scale(1); }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════
+     NAVBAR
+═══════════════════════════════════════════ -->
+<nav class="fixed top-0 left-0 right-0 z-50" id="navbar">
+  <div class="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+
+    <!-- Logo -->
+    <div class="flex items-center gap-3">
+      <div style="width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,#7c3aed,#06b6d4);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2">
+          <circle cx="12" cy="12" r="10"/>
+          <path d="M2 12h20M12 2a15 15 0 0 1 4 10 15 15 0 0 1-4 10 15 15 0 0 1-4-10 15 15 0 0 1 4-10z"/>
+        </svg>
+      </div>
+      <span class="text-xl font-black logo-shimmer tracking-tight">Vista360</span>
+    </div>
+
+    <!-- Nav links -->
+    <div class="hidden md:flex items-center gap-8 text-sm font-medium text-slate-400">
+      <a href="#features"     class="hover:text-white transition-colors duration-200">Funciones</a>
+      <a href="#how-it-works" class="hover:text-white transition-colors duration-200">Cómo funciona</a>
+      <a href="#use-cases"    class="hover:text-white transition-colors duration-200">Casos de uso</a>
+    </div>
+
+    <!-- CTA -->
+    <button class="btn-primary px-5 py-2.5 text-sm">Contactar →</button>
+  </div>
+</nav>
+
+
+<!-- ═══════════════════════════════════════════
+     HERO
+═══════════════════════════════════════════ -->
+<section class="min-h-screen flex items-center pt-24 pb-16 relative overflow-hidden"
+  style="background:radial-gradient(ellipse 80% 70% at 15% 20%,rgba(124,58,237,.14) 0%,transparent 60%),radial-gradient(ellipse 60% 60% at 85% 80%,rgba(6,182,212,.08) 0%,transparent 55%),radial-gradient(ellipse 40% 40% at 65% 5%,rgba(236,72,153,.07) 0%,transparent 50%),#04061a;">
+
+  <!-- ambient blobs -->
+  <div style="position:absolute;top:-180px;left:-180px;width:560px;height:560px;border-radius:50%;background:radial-gradient(circle,rgba(124,58,237,.1) 0%,transparent 70%);pointer-events:none;"></div>
+  <div style="position:absolute;bottom:-150px;right:-100px;width:460px;height:460px;border-radius:50%;background:radial-gradient(circle,rgba(6,182,212,.07) 0%,transparent 70%);pointer-events:none;"></div>
+
+  <div class="max-w-7xl mx-auto px-6 grid lg:grid-cols-2 gap-14 items-center w-full relative z-10">
+
+    <!-- LEFT: copy -->
+    <div style="animation:slideInL .95s ease both;">
+      <div class="badge mb-6">
+        <span class="badge-dot" style="background:#a78bfa;animation:orbPulse 2s ease-in-out infinite;"></span>
+        Editor profesional de tours virtuales
+      </div>
+
+      <h1 class="text-5xl lg:text-[3.6rem] font-black leading-[1.08] mb-6" style="letter-spacing:-.025em;">
+        Crea tours<br>
+        <span class="grad-text">virtuales 360°</span><br>
+        que impresionan
+      </h1>
+
+      <p class="text-lg text-slate-400 leading-relaxed mb-10 max-w-lg">
+        Subí tus fotos panorámicas, conectá escenas con hotspots, agregá información interactiva y publicá tu tour en minutos. Sin código, sin complicaciones.
+      </p>
+
+      <div class="flex flex-wrap gap-4 mb-14">
+        <button class="btn-primary px-8 py-4 text-base">Contactar →</button>
+      </div>
+
+      <!-- Stats row -->
+      <div class="flex flex-wrap items-center gap-6">
+        <div class="text-center">
+          <div class="text-3xl font-black text-white" style="animation:counterPop .6s ease .3s both;">360°</div>
+          <div class="text-xs text-slate-500 mt-0.5 uppercase tracking-wider">Visión total</div>
+        </div>
+        <div style="width:1px;height:36px;background:rgba(255,255,255,.08);"></div>
+        <div class="text-center">
+          <div class="text-3xl font-black text-white" style="animation:counterPop .6s ease .45s both;">∞</div>
+          <div class="text-xs text-slate-500 mt-0.5 uppercase tracking-wider">Escenas</div>
+        </div>
+        <div style="width:1px;height:36px;background:rgba(255,255,255,.08);"></div>
+        <div class="text-center">
+          <div class="text-3xl font-black text-white" style="animation:counterPop .6s ease .6s both;">1&nbsp;click</div>
+          <div class="text-xs text-slate-500 mt-0.5 uppercase tracking-wider">Exportar</div>
+        </div>
+        <div style="width:1px;height:36px;background:rgba(255,255,255,.08);"></div>
+        <div class="text-center">
+          <div class="text-3xl font-black text-white" style="animation:counterPop .6s ease .75s both;">0%</div>
+          <div class="text-xs text-slate-500 mt-0.5 uppercase tracking-wider">Código</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: orb + floating badges -->
+    <div class="flex justify-center items-center" style="animation:slideInR .95s ease .25s both;position:relative;">
+
+      <!-- Floating badges -->
+      <div class="h-badge" style="top:8%;left:-8px;--d:7.5s;--dl:0s;">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#a78bfa" stroke-width="2.2"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+        Múltiples escenas
+      </div>
+      <div class="h-badge" style="top:42%;left:-36px;--d:9s;--dl:1.2s;">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.22 4.22l2.12 2.12M17.66 17.66l2.12 2.12M2 12h3M19 12h3M4.22 19.78l2.12-2.12M17.66 6.34l2.12-2.12"/></svg>
+        Hotspots interactivos
+      </div>
+      <div class="h-badge" style="top:14%;right:-12px;--d:6.5s;--dl:.5s;">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#f472b6" stroke-width="2.2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+        Plano del espacio
+      </div>
+      <div class="h-badge" style="bottom:18%;right:-8px;--d:8s;--dl:1.8s;">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Exportar ZIP
+      </div>
+      <div class="h-badge" style="bottom:8%;left:12%;--d:7s;--dl:.8s;">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2.2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+        Código embed
+      </div>
+
+      <!-- THE ORB -->
+      <div class="orb-wrap" style="perspective:900px;">
+        <div class="orb-ring orb-ring-3"></div>
+        <div class="orb-ring orb-ring-2"></div>
+        <div class="orb-ring orb-ring-1"></div>
+        <div class="orb-grid"></div>
+        <div class="orb-core"></div>
+
+        <!-- Floating particles -->
+        <div style="position:absolute;width:8px;height:8px;border-radius:50%;background:#a78bfa;top:28%;left:8%;animation:float 7s ease-in-out infinite;"></div>
+        <div style="position:absolute;width:5px;height:5px;border-radius:50%;background:#22d3ee;top:18%;right:12%;animation:float 9s ease-in-out 1s infinite;"></div>
+        <div style="position:absolute;width:6px;height:6px;border-radius:50%;background:#f472b6;bottom:22%;right:8%;animation:float 8s ease-in-out 2s infinite;"></div>
+        <div style="position:absolute;width:4px;height:4px;border-radius:50%;background:#fbbf24;bottom:30%;left:18%;animation:float 6s ease-in-out .5s infinite;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scroll hint -->
+  <div style="position:absolute;bottom:36px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:7px;opacity:.35;animation:float 2.5s ease-in-out infinite;">
+    <span style="font-size:11px;color:#94a3b8;text-transform:uppercase;letter-spacing:.12em;">scroll</span>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
+  </div>
+</section>
+
+<div class="div-line"></div>
+
+
+<!-- ═══════════════════════════════════════════
+     FEATURES
+═══════════════════════════════════════════ -->
+<section id="features" class="py-28 relative">
+  <div class="max-w-7xl mx-auto px-6">
+
+    <div class="text-center mb-16 reveal">
+      <div class="badge mb-5" style="margin-left:auto;margin-right:auto;">
+        <span class="badge-dot"></span>Funcionalidades
+      </div>
+      <h2 class="text-4xl lg:text-5xl font-black mb-5" style="letter-spacing:-.022em;">
+        Todo lo que necesitás<br><span class="grad-text">en un solo lugar</span>
+      </h2>
+      <p class="text-slate-400 text-lg max-w-2xl mx-auto leading-relaxed">
+        Vista360 combina un editor intuitivo con funciones avanzadas para que cualquier persona pueda crear tours virtuales profesionales.
+      </p>
+    </div>
+
+    <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+
+      <!-- 1 -->
+      <div class="feat-card reveal" style="transition-delay:.08s;">
+        <div class="feat-icon" style="background:linear-gradient(135deg,rgba(124,58,237,.3),rgba(6,182,212,.18));border:1px solid rgba(124,58,237,.3);">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#a78bfa" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+        </div>
+        <h3 class="text-lg font-bold text-white mb-2">Múltiples escenas conectadas</h3>
+        <p class="text-slate-400 text-sm leading-relaxed">Cargá todas las habitaciones o espacios que quieras y conectalos con hotspots para que el visitante navegue libremente.</p>
+      </div>
+
+      <!-- 2 -->
+      <div class="feat-card reveal" style="transition-delay:.14s;">
+        <div class="feat-icon" style="background:linear-gradient(135deg,rgba(6,182,212,.3),rgba(52,211,153,.18));border:1px solid rgba(6,182,212,.3);">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        </div>
+        <h3 class="text-lg font-bold text-white mb-2">Hotspots informativos</h3>
+        <p class="text-slate-400 text-sm leading-relaxed">Agregá puntos de información en cualquier parte del panorama: texto, imágenes y links que aparecen al tocar el hotspot.</p>
+      </div>
+
+      <!-- 3 -->
+      <div class="feat-card reveal" style="transition-delay:.20s;">
+        <div class="feat-icon" style="background:linear-gradient(135deg,rgba(236,72,153,.3),rgba(124,58,237,.18));border:1px solid rgba(236,72,153,.3);">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#f472b6" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        </div>
+        <h3 class="text-lg font-bold text-white mb-2">Plano interactivo</h3>
+        <p class="text-slate-400 text-sm leading-relaxed">Subí el plano del espacio y colocá un marcador por cada escena. Los visitantes pueden navegar orientándose por el plano.</p>
+      </div>
+
+      <!-- 4 -->
+      <div class="feat-card reveal" style="transition-delay:.26s;">
+        <div class="feat-icon" style="background:linear-gradient(135deg,rgba(52,211,153,.3),rgba(6,182,212,.18));border:1px solid rgba(52,211,153,.3);">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89L17 22l-5-3-5 3 1.523-9.11"/></svg>
+        </div>
+        <h3 class="text-lg font-bold text-white mb-2">Tu marca, siempre presente</h3>
+        <p class="text-slate-400 text-sm leading-relaxed">Logo personalizado en el visor, portada de bienvenida y audio ambiente para una experiencia 100% tuya.</p>
+      </div>
+
+      <!-- 5 -->
+      <div class="feat-card reveal" style="transition-delay:.32s;">
+        <div class="feat-icon" style="background:linear-gradient(135deg,rgba(251,191,36,.3),rgba(249,115,22,.18));border:1px solid rgba(251,191,36,.3);">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        </div>
+        <h3 class="text-lg font-bold text-white mb-2">Exportación completa</h3>
+        <p class="text-slate-400 text-sm leading-relaxed">Exportá el tour como un ZIP listo para publicar en Netlify, Vercel o tu propio hosting. Sin dependencias externas.</p>
+      </div>
+
+      <!-- 6 -->
+      <div class="feat-card reveal" style="transition-delay:.38s;">
+        <div class="feat-icon" style="background:linear-gradient(135deg,rgba(167,139,250,.3),rgba(236,72,153,.18));border:1px solid rgba(167,139,250,.3);">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#a78bfa" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+        </div>
+        <h3 class="text-lg font-bold text-white mb-2">Código embed integrado</h3>
+        <p class="text-slate-400 text-sm leading-relaxed">Generá el iframe para insertar el tour en cualquier sitio web existente. Copiá el código y pegalo donde quieras.</p>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<div class="div-line"></div>
+
+
+<!-- ═══════════════════════════════════════════
+     APP MOCKUP
+═══════════════════════════════════════════ -->
+<section class="py-28 relative overflow-hidden">
+
+  <!-- Glow -->
+  <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:760px;height:380px;background:radial-gradient(ellipse,rgba(124,58,237,.09) 0%,transparent 68%);pointer-events:none;"></div>
+
+  <div class="max-w-6xl mx-auto px-6">
+    <div class="text-center mb-14 reveal">
+      <h2 class="text-4xl lg:text-5xl font-black mb-4" style="letter-spacing:-.022em;">
+        Interfaz pensada para<br><span class="grad-text-pink">crear, no para aprender</span>
+      </h2>
+      <p class="text-slate-400 text-lg">Intuitiva y poderosa. Desde la primera foto hasta el tour publicado.</p>
+    </div>
+
+    <div class="app-frame reveal" style="max-width:880px;margin:0 auto;">
+      <!-- Title bar -->
+      <div class="app-bar">
+        <div class="mac-dot" style="background:#ff5f57;"></div>
+        <div class="mac-dot" style="background:#febc2e;"></div>
+        <div class="mac-dot" style="background:#28c840;"></div>
+        <div style="flex:1;text-align:center;font-size:12px;color:#475569;">Vista360 — Mi Primer Tour</div>
+      </div>
+
+      <div style="display:flex;height:420px;">
+
+        <!-- Sidebar mock -->
+        <div style="width:215px;border-right:1px solid rgba(255,255,255,.06);padding:14px;background:rgba(0,0,0,.22);flex-shrink:0;">
+          <!-- Tabs -->
+          <div style="display:flex;gap:3px;margin-bottom:14px;">
+            <div style="flex:1;background:rgba(124,58,237,.45);border-radius:7px;padding:5px;text-align:center;font-size:11px;color:#a78bfa;font-weight:600;">Escenas</div>
+            <div style="flex:1;background:rgba(255,255,255,.04);border-radius:7px;padding:5px;text-align:center;font-size:11px;color:#475569;">Plano</div>
+            <div style="flex:1;background:rgba(255,255,255,.04);border-radius:7px;padding:5px;text-align:center;font-size:11px;color:#475569;">Tour</div>
+          </div>
+          <!-- Scene list -->
+          <div style="background:rgba(124,58,237,.16);border:1px solid rgba(124,58,237,.32);border-radius:8px;padding:9px 11px;margin-bottom:7px;font-size:12px;color:#a78bfa;display:flex;align-items:center;gap:7px;cursor:pointer;">
+            <span>★</span><span style="font-weight:600;">Sala principal</span>
+          </div>
+          <div style="background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.06);border-radius:8px;padding:9px 11px;margin-bottom:7px;font-size:12px;color:#64748b;display:flex;align-items:center;gap:7px;cursor:pointer;">
+            <span>☆</span><span>Cocina</span>
+          </div>
+          <div style="background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.06);border-radius:8px;padding:9px 11px;margin-bottom:7px;font-size:12px;color:#64748b;display:flex;align-items:center;gap:7px;cursor:pointer;">
+            <span>☆</span><span>Dormitorio</span>
+          </div>
+          <div style="background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.06);border-radius:8px;padding:9px 11px;font-size:12px;color:#64748b;display:flex;align-items:center;gap:7px;cursor:pointer;">
+            <span>☆</span><span>Terraza</span>
+          </div>
+          <!-- Add button -->
+          <div style="margin-top:14px;background:rgba(255,255,255,.05);border:1px dashed rgba(255,255,255,.12);border-radius:8px;padding:9px;text-align:center;font-size:11px;color:#475569;cursor:pointer;">
+            + Agregar fotos
+          </div>
+        </div>
+
+        <!-- Panorama viewer mock -->
+        <div style="flex:1;position:relative;overflow:hidden;">
+          <!-- Sky + room simulation -->
+          <div style="position:absolute;inset:0;background:linear-gradient(170deg,#0d1f45 0%,#162d6e 28%,#0e3a76 55%,#081a36 100%);">
+            <div style="position:absolute;bottom:0;left:0;right:0;height:28%;background:linear-gradient(180deg,transparent,rgba(4,9,28,.85));"></div>
+            <div style="position:absolute;bottom:0;left:0;right:0;height:22%;background:#060f25;"></div>
+            <!-- Wall lines -->
+            <div style="position:absolute;top:0;left:28%;width:1px;height:76%;background:rgba(255,255,255,.04);"></div>
+            <div style="position:absolute;top:0;right:28%;width:1px;height:76%;background:rgba(255,255,255,.04);"></div>
+            <div style="position:absolute;top:74%;left:0;right:0;height:1px;background:rgba(255,255,255,.04);"></div>
+            <!-- Windows -->
+            <div style="position:absolute;top:18%;left:6%;width:90px;height:115px;border:1px solid rgba(255,255,255,.09);background:rgba(100,180,255,.04);"></div>
+            <div style="position:absolute;top:18%;right:6%;width:90px;height:115px;border:1px solid rgba(255,255,255,.09);background:rgba(100,180,255,.04);"></div>
+            <!-- Light beam -->
+            <div style="position:absolute;top:18%;left:6%;width:90px;height:220px;background:linear-gradient(180deg,rgba(100,180,255,.06),transparent);transform:skewX(-5deg);"></div>
+          </div>
+
+          <!-- Hotspot dots -->
+          <div class="hs-dot" style="top:44%;left:38%;background:rgba(124,58,237,.82);animation-delay:0s;"></div>
+          <div class="hs-dot" style="top:52%;left:62%;background:rgba(6,182,212,.82);animation-delay:.8s;"></div>
+
+          <!-- Scene label overlay -->
+          <div style="position:absolute;top:12px;right:12px;background:rgba(0,0,0,.5);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:5px 12px;font-size:11px;color:#94a3b8;">
+            Sala principal
+          </div>
+
+          <!-- Compass -->
+          <div style="position:absolute;bottom:14px;right:14px;width:30px;height:30px;border-radius:50%;background:rgba(0,0,0,.5);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#a78bfa" stroke-width="2.5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="div-line"></div>
+
+
+<!-- ═══════════════════════════════════════════
+     HOW IT WORKS
+═══════════════════════════════════════════ -->
+<section id="how-it-works" class="py-28" style="background:rgba(255,255,255,.01);">
+  <div class="max-w-7xl mx-auto px-6">
+
+    <div class="text-center mb-16 reveal">
+      <div class="badge badge-cyan mb-5" style="margin-left:auto;margin-right:auto;">
+        <span class="badge-dot" style="background:#22d3ee;"></span>Proceso simple
+      </div>
+      <h2 class="text-4xl lg:text-5xl font-black mb-4" style="letter-spacing:-.022em;">
+        De las fotos al tour<br><span class="grad-text">en 3 pasos</span>
+      </h2>
+    </div>
+
+    <div class="grid md:grid-cols-3 gap-7 relative">
+
+
+      <!-- Step 1 -->
+      <div class="step-card reveal" style="transition-delay:.1s;z-index:1;">
+        <span class="step-num">01</span>
+        <div style="width:52px;height:52px;border-radius:15px;background:linear-gradient(135deg,rgba(124,58,237,.45),rgba(6,182,212,.3));display:flex;align-items:center;justify-content:center;margin-bottom:22px;box-shadow:0 0 28px rgba(124,58,237,.3);">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+        </div>
+        <h3 class="text-xl font-bold text-white mb-3">Subí tus fotos 360°</h3>
+        <p class="text-slate-400 text-sm leading-relaxed">Arrastrá tus imágenes equirectangulares al editor. Compatible con Insta360, GoPro Max, DJI y cualquier cámara 360°.</p>
+      </div>
+
+      <!-- Step 2 -->
+      <div class="step-card reveal" style="transition-delay:.2s;z-index:1;">
+        <span class="step-num">02</span>
+        <div style="width:52px;height:52px;border-radius:15px;background:linear-gradient(135deg,rgba(6,182,212,.45),rgba(52,211,153,.3));display:flex;align-items:center;justify-content:center;margin-bottom:22px;box-shadow:0 0 28px rgba(6,182,212,.3);">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+        </div>
+        <h3 class="text-xl font-bold text-white mb-3">Diseñá la experiencia</h3>
+        <p class="text-slate-400 text-sm leading-relaxed">Conectá escenas, agregá hotspots informativos, subí el plano del espacio y personalizá con tu logo y audio.</p>
+      </div>
+
+      <!-- Step 3 -->
+      <div class="step-card reveal" style="transition-delay:.3s;z-index:1;">
+        <span class="step-num">03</span>
+        <div style="width:52px;height:52px;border-radius:15px;background:linear-gradient(135deg,rgba(52,211,153,.45),rgba(6,182,212,.3));display:flex;align-items:center;justify-content:center;margin-bottom:22px;box-shadow:0 0 28px rgba(52,211,153,.3);">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+        </div>
+        <h3 class="text-xl font-bold text-white mb-3">Exportá y publicá</h3>
+        <p class="text-slate-400 text-sm leading-relaxed">Un click para exportar el tour completo. Subilo a cualquier hosting o insertalo en tu sitio con el código embed.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="div-line"></div>
+
+
+<!-- ═══════════════════════════════════════════
+     USE CASES
+═══════════════════════════════════════════ -->
+<section id="use-cases" class="py-28">
+  <div class="max-w-7xl mx-auto px-6">
+
+    <div class="text-center mb-16 reveal">
+      <div class="badge badge-pink mb-5" style="margin-left:auto;margin-right:auto;">
+        <span class="badge-dot" style="background:#f472b6;"></span>Casos de uso
+      </div>
+      <h2 class="text-4xl lg:text-5xl font-black mb-5" style="letter-spacing:-.022em;">
+        Perfecto para<br><span class="grad-text-pink">cualquier espacio</span>
+      </h2>
+      <p class="text-slate-400 text-lg max-w-xl mx-auto">Desde inmuebles hasta museos, cualquier lugar se transforma en una experiencia virtual inmersiva.</p>
+    </div>
+
+    <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+      <div class="uc-card reveal" style="transition-delay:.08s;">
+        <div style="font-size:38px;margin-bottom:14px;">🏠</div>
+        <h3 class="font-bold text-white text-lg mb-2">Inmobiliarias</h3>
+        <p class="text-slate-400 text-sm leading-relaxed">Mostrá propiedades en venta o alquiler con tours que reemplazan las visitas presenciales y llegan a más compradores.</p>
+      </div>
+      <div class="uc-card reveal" style="transition-delay:.14s;">
+        <div style="font-size:38px;margin-bottom:14px;">🏨</div>
+        <h3 class="font-bold text-white text-lg mb-2">Hoteles y turismo</h3>
+        <p class="text-slate-400 text-sm leading-relaxed">Presentá habitaciones e instalaciones para que los huéspedes elijan con confianza antes de reservar.</p>
+      </div>
+      <div class="uc-card reveal" style="transition-delay:.20s;">
+        <div style="font-size:38px;margin-bottom:14px;">🏛️</div>
+        <h3 class="font-bold text-white text-lg mb-2">Museos y galerías</h3>
+        <p class="text-slate-400 text-sm leading-relaxed">Creá visitas virtuales con hotspots informativos sobre cada obra o pieza de tu colección.</p>
+      </div>
+      <div class="uc-card reveal" style="transition-delay:.26s;">
+        <div style="font-size:38px;margin-bottom:14px;">🏗️</div>
+        <h3 class="font-bold text-white text-lg mb-2">Arquitectura</h3>
+        <p class="text-slate-400 text-sm leading-relaxed">Presentá proyectos terminados a clientes con tours detallados que destacan cada ambiente diseñado.</p>
+      </div>
+      <div class="uc-card reveal" style="transition-delay:.32s;">
+        <div style="font-size:38px;margin-bottom:14px;">🎪</div>
+        <h3 class="font-bold text-white text-lg mb-2">Eventos y locales</h3>
+        <p class="text-slate-400 text-sm leading-relaxed">Mostrá tu salón, restaurante o local comercial para atraer más clientes antes de que lleguen.</p>
+      </div>
+      <div class="uc-card reveal" style="transition-delay:.38s;">
+        <div style="font-size:38px;margin-bottom:14px;">📸</div>
+        <h3 class="font-bold text-white text-lg mb-2">Fotógrafos 360°</h3>
+        <p class="text-slate-400 text-sm leading-relaxed">Ofrecé tours virtuales completos como servicio a tus clientes. Vista360 es la herramienta perfecta para tu workflow.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="div-line"></div>
+
+
+<!-- ═══════════════════════════════════════════
+     CTA
+═══════════════════════════════════════════ -->
+<section class="py-28 cta-bg text-center">
+  <div class="max-w-3xl mx-auto px-6">
+
+    <!-- Mini orb -->
+    <div class="reveal" style="position:relative;display:inline-block;margin-bottom:36px;">
+      <div style="width:110px;height:110px;border-radius:50%;background:radial-gradient(circle at 33% 33%,#c4b5fd,#7c3aed 42%,#120a40 84%);box-shadow:0 0 55px rgba(124,58,237,.55),0 0 100px rgba(6,182,212,.2);margin:0 auto;animation:orbPulse 4s ease-in-out infinite;"></div>
+      <div style="position:absolute;inset:-18px;border-radius:50%;border:1px solid rgba(124,58,237,.28);animation:gridSpin 22s linear infinite;"></div>
+      <div style="position:absolute;inset:-38px;border-radius:50%;border:1px solid rgba(6,182,212,.15);animation:gridSpin 35s linear infinite reverse;"></div>
+    </div>
+
+    <div class="reveal">
+      <h2 class="text-4xl lg:text-6xl font-black mb-6" style="letter-spacing:-.025em;">
+        Tu primer tour<br><span class="grad-text">en menos de 5 minutos</span>
+      </h2>
+      <p class="text-lg text-slate-400 mb-10 max-w-lg mx-auto leading-relaxed">
+        Descargá Vista360, abrí tus fotos 360° y empezá a crear. Sin cuenta, sin suscripción, sin conexión a internet.
+      </p>
+      <div class="flex flex-col sm:flex-row gap-4 justify-center">
+        <button class="btn-primary px-10 py-5 text-lg">Contactar →</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ═══════════════════════════════════════════
+     FOOTER
+═══════════════════════════════════════════ -->
+<footer style="border-top:1px solid rgba(255,255,255,.05);padding:36px 24px;">
+  <div class="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
+    <div class="flex items-center gap-2.5">
+      <div style="width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,#7c3aed,#06b6d4);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 4 10 15 15 0 0 1-4 10 15 15 0 0 1-4-10 15 15 0 0 1 4-10z"/></svg>
+      </div>
+      <span class="font-black text-base logo-shimmer tracking-tight">Vista360</span>
+    </div>
+    <p style="color:#334155;font-size:13px;">© 2025 Vista360. Todos los derechos reservados.</p>
+    <div style="display:flex;gap:22px;font-size:13px;">
+      <a href="#" style="color:#475569;text-decoration:none;" onmouseover="this.style.color='#94a3b8'" onmouseout="this.style.color='#475569'">Contacto</a>
+      <a href="#" style="color:#475569;text-decoration:none;" onmouseover="this.style.color='#94a3b8'" onmouseout="this.style.color='#475569'">Privacidad</a>
+    </div>
+  </div>
+</footer>
+
+
+<!-- ═══════════════════════════════════════════
+     SCRIPTS
+═══════════════════════════════════════════ -->
+<script>
+  // ── Scroll reveal ──
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        // stagger siblings in the same parent
+        const delay = e.target.style.transitionDelay || '0s';
+        e.target.classList.add('vis');
+        io.unobserve(e.target);
+      }
+    });
+  }, { threshold: 0.1, rootMargin: '0px 0px -40px 0px' });
+
+  document.querySelectorAll('.reveal, .reveal-l, .reveal-r').forEach(el => io.observe(el));
+
+  // ── Smooth scroll ──
+  document.querySelectorAll('a[href^="#"]').forEach(a => {
+    a.addEventListener('click', e => {
+      e.preventDefault();
+      const target = document.querySelector(a.getAttribute('href'));
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  });
+
+  // ── Navbar on scroll ──
+  const navbar = document.getElementById('navbar');
+  window.addEventListener('scroll', () => {
+    navbar.style.borderBottomColor = window.scrollY > 60
+      ? 'rgba(124,58,237,.18)'
+      : 'rgba(255,255,255,.06)';
+  }, { passive: true });
+</script>
+</body>
+</html>
